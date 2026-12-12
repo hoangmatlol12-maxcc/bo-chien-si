@@ -5,3 +5,4 @@ android/build
 *.apk
 *.idsig
 .DS_Store
+web/audio/*.wav

@@ -1,7 +1,7 @@
-import { unlock, sfx } from "./audio.js";
+import { playMusic, setMusicMute, unlock, sfx } from "./audio.js";
 import { drawFighter, drawFx, drawHud, drawWorld } from "./draw.js";
 import { createInput } from "./input.js";
-import { createMatch, resetTrain, ROSTER, tickMatch } from "./match.js";
+import { createMatch, resetTrain, ROSTER, ORDER, tickMatch } from "./match.js";
 import { load, persist } from "./save.js";
 
 const canvas = document.getElementById("c");
@@ -29,13 +29,14 @@ function resize() {
 
 function begin(opts) {
   unlock();
-  match = createMatch({ ...opts, mute: save.mute });
+  match = createMatch({ ...opts, self: save.fighter || "bull", mute: save.mute });
   screen = "fight";
   document.body.dataset.mode = "fight";
   document.body.dataset.layout = opts.mode === "versus" ? "2p" : "1p";
   overlay.hidden = true;
   trainBar.hidden = opts.mode !== "train";
   pad.querySelector(".p2").hidden = opts.mode !== "versus";
+  if (!qa) playMusic(match.arena === "cave" || opts.mode === "boss" ? "boss" : "fight", save.mute);
 }
 
 function show(name) {
@@ -47,40 +48,43 @@ function show(name) {
   let html = "";
   if (name === "menu") {
     html = `<div class="wood"><h1>Bò Chiến Sĩ</h1></div>
-      <p class="sub">Đấu trường ngang · ${gold}</p>
+      <p class="sub">8 võ sĩ · ${gold}</p>
       <div class="row">
-        <button data-go="vs">Đấu với AI</button>
-        <button data-go="arcade">Arcade</button>
-        <button data-go="survival">Sinh tồn</button>
-        <button data-go="boss">Đấu Boss</button>
-        <button data-go="train">Luyện combo</button>
-        <button data-go="versus">Đấu 2 người</button>
+        <button data-go="cast" data-next="vs">Đấu với AI</button>
+        <button data-go="cast" data-next="arcade">Arcade</button>
+        <button data-go="cast" data-next="survival">Sinh tồn</button>
+        <button data-go="cast" data-next="boss">Đấu Boss</button>
+        <button data-go="cast" data-next="train">Luyện combo</button>
+        <button data-go="cast" data-next="versus">Đấu 2 người</button>
       </div>
-      <p class="help">Một máy hai người: bên trái là người 1, bên phải là người 2. Bàn phím người 2 dùng phím mũi tên và phím 1–5.</p>
+      <p class="help">Đánh nối Đánh rồi Mạnh, Mạnh nối chiêu riêng, chiêu nối Nộ khi thanh đầy. Mỗi võ sĩ có máu, tốc và đòn khác nhau.</p>
       <button data-go="mute">${save.mute ? "Bật tiếng" : "Tắt tiếng"}</button>`;
+  } else if (name === "cast") {
+    html = `<h2>Chọn võ sĩ của bạn</h2><div class="cast">${ORDER.map((id) => {
+      const c = ROSTER[id];
+      return `<button data-self="${id}"><b>${c.name}</b><small>${c.blurb}</small></button>`;
+    }).join("")}</div><button data-go="menu">Về sân</button>`;
   } else if (name === "vs") {
-    html = `<h2>Chọn đối thủ</h2>
-      <div class="row">
-        <button data-who="slime">Slime</button>
-        <button data-who="wolf">Sói</button>
-        <button data-who="boss">Nấm Chúa</button>
-      </div>
-      <h2>Độ khó</h2>
+    html = `<h2>${ROSTER[save.fighter || "bull"].name} đấu với</h2>
+      <div class="cast">${ORDER.map((id) => `<button data-who="${id}"><b>${ROSTER[id].name}</b><small>${ROSTER[id].blurb}</small></button>`).join("")}</div>
       <div class="row">
         <button data-level="easy">Dễ</button>
         <button data-level="medium">Vừa</button>
         <button data-level="hard">Khó</button>
       </div>
-      <p class="sub" id="pick">Đang chọn: Slime · Vừa</p>
+      <p class="sub" id="pick">Đối thủ: ${ROSTER[pickWho].name} · ${levelName(pickLevel)}</p>
       <button class="go" data-go="start-vs">Chiến</button>
+      <button data-go="menu">Về sân</button>`;
+  } else if (name === "versus") {
+    html = `<h2>Người 2 chọn</h2>
+      <div class="cast">${ORDER.map((id) => `<button data-who="${id}" data-go="start-versus"><b>${ROSTER[id].name}</b><small>${ROSTER[id].blurb}</small></button>`).join("")}</div>
       <button data-go="menu">Về sân</button>`;
   } else if (name === "result") {
     const win = match.over === "p1" || (match.mode === "versus" && match.over !== "tie");
     html = resultHtml(win);
   } else if (name === "help") {
     html = `<h2>Cách đấu</h2>
-      <p class="help">Trái phải để tiến lùi. Nhảy, ngồi, đỡ, né. Đánh thường nối sang đòn mạnh, đòn mạnh nối sang Húc, Húc nối sang Nộ khi thanh dưới đầy.</p>
-      <p class="help">Ngồi đỡ đòn thấp. Đứng đỡ đòn nhảy. Vừa đỡ xong bấm Đánh để phản đòn.</p>
+      <p class="help">Đánh thường có thể nối thêm một Đánh, rồi Mạnh. Mạnh nối chiêu của võ sĩ. Chiêu nối Nộ. Ngồi đỡ đòn thấp. Đứng đỡ đòn nhảy. Vừa đỡ xong bấm Đánh để phản đòn.</p>
       <button data-go="menu">Về sân</button>`;
   }
   overlay.innerHTML = `<div class="panel">${html}</div>`;
@@ -93,8 +97,8 @@ function resultHtml() {
   const m = match;
   const title = m.banner;
   let extra = "";
-  if (m.mode === "arcade" && m.over === "p1" && m.round < 2) extra = `<button class="go" data-go="next">Trận sau</button>`;
-  if (m.mode === "arcade" && m.over === "p1" && m.round >= 2) extra = `<p class="sub">Hết arcade.</p>`;
+  if (m.mode === "arcade" && m.over === "p1" && m.round < 5) extra = `<button class="go" data-go="next">Trận sau</button>`;
+  if (m.mode === "arcade" && m.over === "p1" && m.round >= 5) extra = `<p class="sub">Hết arcade.</p>`;
   if (m.mode === "survival" && m.over === "p1") extra = `<button class="go" data-go="next">Sóng tiếp · ${m.streak + 1}</button>`;
   return `<h2>${title}</h2>
     <p class="sub">${m.p1.def.name} ${Math.ceil(m.p1.hp)} · ${m.p2.def.name} ${Math.ceil(m.p2.hp)}</p>
@@ -104,43 +108,53 @@ function resultHtml() {
     <button data-go="menu">Về sân</button>`;
 }
 
+let pending = "vs";
+
 overlay.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   unlock();
+  if (!qa && screen !== "fight") playMusic("menu", save.mute);
   if (b.dataset.who) {
     pickWho = b.dataset.who;
     const label = document.getElementById("pick");
-    if (label) label.textContent = `Đang chọn: ${ROSTER[pickWho].name} · ${levelName(pickLevel)}`;
+    if (label) label.textContent = `Đối thủ: ${ROSTER[pickWho].name} · ${levelName(pickLevel)}`;
   }
   if (b.dataset.level) {
     pickLevel = b.dataset.level;
     const label = document.getElementById("pick");
-    if (label) label.textContent = `Đang chọn: ${ROSTER[pickWho].name} · ${levelName(pickLevel)}`;
+    if (label) label.textContent = `Đối thủ: ${ROSTER[pickWho].name} · ${levelName(pickLevel)}`;
+  }
+  if (b.dataset.self) {
+    save.fighter = b.dataset.self;
+    persist(save);
+    const next = pending;
+    if (next === "vs") show("vs");
+    else if (next === "versus") show("versus");
+    else begin({ mode: next, who: pickWho, level: pickLevel, round: 0, streak: 0 });
+    return;
   }
   const go = b.dataset.go;
   if (go === "menu") show("menu");
-  else if (go === "vs") show("vs");
-  else if (go === "start-vs") begin({ mode: "vs", who: pickWho, level: pickLevel });
-  else if (go === "arcade") begin({ mode: "arcade", round: 0 });
-  else if (go === "survival") begin({ mode: "survival", streak: 0 });
-  else if (go === "boss") begin({ mode: "boss" });
-  else if (go === "train") begin({ mode: "train" });
-  else if (go === "versus") begin({ mode: "versus" });
+  else if (go === "cast") {
+    pending = b.dataset.next || "vs";
+    show("cast");
+  } else if (go === "start-vs") begin({ mode: "vs", who: pickWho, level: pickLevel });
+  else if (go === "start-versus") begin({ mode: "versus", who: pickWho });
   else if (go === "mute") {
     save.mute = !save.mute;
     persist(save);
+    setMusicMute(save.mute);
     show("menu");
-  } else if (go === "retry" && match) {
-    begin(retryOpts());
-  } else if (go === "next" && match) {
-    if (match.mode === "arcade") begin({ mode: "arcade", round: match.round + 1 });
+  } else if (go === "retry" && match) begin(retryOpts());
+  else if (go === "next" && match) {
+    if (match.mode === "arcade") begin({ mode: "arcade", round: match.round + 1, level: match.level });
     if (match.mode === "survival") begin({ mode: "survival", streak: match.streak + 1 });
   }
 });
 
 function retryOpts() {
-  return { mode: match.mode, who: pickWho, level: match.level, round: match.round, streak: match.streak };
+  return { mode: match.mode, who: pickWho, level: match.level, round: match.round, streak: match.streak, self: save.fighter || "bull" };
 }
 
 function levelName(id) {
@@ -166,7 +180,7 @@ function record() {
   if (match.mode === "versus" || match.mode === "train") return;
   if (match.over === "p1") {
     save.wins += 1;
-    if (match.mode === "arcade" && match.round >= 2) save.arcade += 1;
+    if (match.mode === "arcade" && match.round >= 5) save.arcade += 1;
     if (match.mode === "survival") save.bestSurvival = Math.max(save.bestSurvival, match.streak + 1);
   } else if (match.over === "p2") save.losses += 1;
   save.bestCombo = Math.max(save.bestCombo, match.bestCombo);
@@ -209,6 +223,8 @@ function paint() {
   ctx.clearRect(0, 0, view.w, view.h);
   const stage = match ? match.stage : { u: view.h / 540, w: view.w / (view.h / 540), h: 540, ground: 300, left: 90, right: view.w / (view.h / 540) - 90 };
   ctx.scale(stage.u, stage.u);
+  const sh = match ? match.shake || 0 : 0;
+  ctx.translate((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh);
   drawWorld(ctx, stage, match ? match.arena : "forest", time);
   if (match) {
     drawFighter(ctx, match.p2, stage, time);

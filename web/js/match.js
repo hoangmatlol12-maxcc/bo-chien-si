@@ -1,51 +1,47 @@
 import { createAi, dummyInput } from "./ai.js";
 import { createFighter, layout, resolveHit, separate, stepFighter } from "./fighter.js";
 import { sfx } from "./audio.js";
+import { ORDER, ROSTER } from "./roster.js";
 
-export const ROSTER = {
-  bull: { id: "bull", name: "Bò Chiến Sĩ", kind: "bull", hp: 1000, speed: 3.5, power: 1 },
-  slime: { id: "slime", name: "Slime", kind: "slime", hp: 900, speed: 2.7, power: 0.9 },
-  wolf: { id: "wolf", name: "Sói", kind: "wolf", hp: 980, speed: 4.1, power: 1 },
-  boss: { id: "boss", name: "Nấm Chúa", kind: "shroom", hp: 1300, speed: 2.5, power: 1.15 },
-};
+export { ROSTER, ORDER };
 
-const ARCADE = [
-  { who: "slime", level: "easy" },
-  { who: "wolf", level: "medium" },
-  { who: "boss", level: "hard" },
-];
+const LADDER = ["slime", "rooster", "wolf", "tiger", "turtle", "boss"];
 
 export function createMatch(opts) {
   const mode = opts.mode;
   const round = opts.round || 0;
   const streak = opts.streak || 0;
+  const selfId = ROSTER[opts.self] ? opts.self : "bull";
+  const self = ROSTER[selfId];
   let foe = ROSTER.slime;
   let level = opts.level || "medium";
   let arena = "forest";
+  const levels = ["easy", "easy", "medium", "medium", "hard", "hard"];
   if (mode === "arcade") {
-    const slot = ARCADE[Math.min(round, ARCADE.length - 1)];
-    foe = ROSTER[slot.who];
-    level = slot.level;
-    arena = round === 2 ? "cave" : "forest";
+    const slot = Math.min(round, LADDER.length - 1);
+    foe = ROSTER[LADDER[slot]];
+    level = levels[slot];
+    arena = foe.kind === "shroom" ? "cave" : round % 2 ? "sun" : "forest";
   } else if (mode === "boss") {
     foe = ROSTER.boss;
     level = "hard";
     arena = "cave";
   } else if (mode === "survival") {
-    foe = ROSTER[streak % 5 === 4 ? "boss" : streak % 2 ? "wolf" : "slime"];
-    level = streak < 2 ? "easy" : streak < 4 ? "medium" : "hard";
-    foe = { ...foe, hp: Math.round(foe.hp * (1 + streak * 0.06)), power: foe.power + streak * 0.04 };
-    arena = streak % 2 ? "sun" : "forest";
+    const foes = ORDER.filter((id) => id !== selfId);
+    const id = foes[streak % foes.length];
+    foe = { ...ROSTER[id], hp: Math.round(ROSTER[id].hp * (1 + streak * 0.05)), power: ROSTER[id].power + streak * 0.03 };
+    level = streak < 2 ? "easy" : streak < 5 ? "medium" : "hard";
+    arena = foe.kind === "shroom" ? "cave" : streak % 2 ? "sun" : "forest";
   } else if (mode === "versus") {
-    foe = { ...ROSTER.bull, name: "Bò Đỏ", kind: "bull" };
-    foe.color = "#e25b3a";
-  } else if (opts.who) {
-    foe = ROSTER[opts.who] || foe;
-    arena = opts.who === "boss" ? "cave" : "forest";
+    foe = ROSTER[opts.who] && opts.who !== selfId ? ROSTER[opts.who] : ROSTER.tiger;
+    arena = "sun";
+  } else if (opts.who && ROSTER[opts.who]) {
+    foe = ROSTER[opts.who];
+    arena = foe.kind === "shroom" ? "cave" : "forest";
   }
 
   const stage0 = layout(960, 540);
-  const p1 = createFighter(ROSTER.bull, stage0.left + 160);
+  const p1 = createFighter(self, stage0.left + 160);
   const p2 = createFighter(foe, stage0.right - 160);
   p1.facing = 1;
   p2.facing = -1;
@@ -70,6 +66,7 @@ export function createMatch(opts) {
     tickN: 0,
     bestCombo: 0,
     stage: stage0,
+    shake: 0,
     mute: opts.mute,
   };
   return match;
@@ -100,8 +97,14 @@ export function tickMatch(match, inputs, view) {
   stepFighter(match.p2, p2in, match.p1, match.stage);
   const h1 = resolveHit(match.p1, match.p2, match.stage, match.fx);
   const h2 = resolveHit(match.p2, match.p1, match.stage, match.fx);
-  if (h1 === "hit" || h2 === "hit") sfx(match.p1.move === "super" || match.p2.move === "super" ? "super" : "hit", match.mute);
-  else if (h1 === "block" || h2 === "block") sfx("block", match.mute);
+  if (h1 === "hit" || h2 === "hit") {
+    sfx(match.p1.move === "super" || match.p2.move === "super" ? "super" : "hit", match.mute);
+    match.shake = 11;
+  } else if (h1 === "block" || h2 === "block") {
+    sfx("block", match.mute);
+    match.shake = 4;
+  }
+  if (match.shake > 0) match.shake *= 0.82;
   separate(match.p1, match.p2, match.stage);
   match.bestCombo = Math.max(match.bestCombo, match.p1.combo, match.p2.combo);
 

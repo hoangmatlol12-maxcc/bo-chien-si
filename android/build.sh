@@ -58,6 +58,7 @@ cp -a "$ROOT/dist-single/." "$B/assets/"
   -I "$ANDROID_JAR" \
   --manifest "$AND/app/AndroidManifest.xml" \
   -A "$B/assets" \
+  -0 wav \
   --min-sdk-version 24 --target-sdk-version 34 \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
   "$B/res.zip"

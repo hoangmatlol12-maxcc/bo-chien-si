@@ -1,26 +1,25 @@
 # Bò Chiến Sĩ
 
-Đấu trường 2D chơi ngang, hoàn toàn offline. Đấu với AI, arcade, sinh tồn, boss, luyện combo, hoặc hai người trên cùng một máy.
+Đấu trường 2D chơi ngang, offline. Tám võ sĩ, mỗi người một nhịp đòn. Có đấu AI, arcade, sinh tồn, boss, luyện combo và hai người một máy.
 
-Mã nguồn game nằm trong thư mục `web/`.
+Mã nguồn nằm trong `web/`. Nhạc nền được dựng khi đóng APK.
 
 ## Cài trên Android
 
-1. Mở mục **Releases**.
-2. Tải `BoChienSi.apk`.
-3. Cho phép cài từ nguồn này, rồi mở file.
-4. Xoay ngang máy. Android 7.0 trở lên.
+1. Mở mục **Releases** và tải `BoChienSi.apk`.
+2. Cho phép cài từ nguồn này.
+3. Xoay ngang máy. Android 7.0 trở lên.
 
-Cài đè bản cũ. Thành tích (thắng, chuỗi sinh tồn, combo) vẫn giữ trong máy.
+Cài đè bản cũ thì thành tích vẫn giữ.
 
 ## Điều khiển
 
-Bên trái: tiến, lùi, nhảy, ngồi. Bên phải: Đánh, Mạnh, Né, Đỡ, Chiêu, Nộ.
+Trái phải, nhảy, ngồi. Đánh, Mạnh, Né, Đỡ, Chiêu, Nộ.
 
-Người 1 trên bàn phím: A D, W nhảy, S ngồi, J đánh, K mạnh, L né, giữ Shift để đỡ, U chiêu, I nộ.
-Người 2: phím mũi tên, phím 1 đến 5 và phím 0 để đỡ.
+Đánh có thể nối thêm một Đánh rồi sang Mạnh. Mạnh nối chiêu riêng của võ sĩ. Chiêu nối Nộ khi thanh đầy. Ngồi mới đỡ đòn thấp. Đứng mới đỡ đòn nhảy.
 
-Đòn thường nối sang đòn mạnh, đòn mạnh nối sang Chiêu, Chiêu nối sang Nộ khi thanh năng lượng đầy. Ngồi mới đỡ được đòn thấp. Đứng mới đỡ được đòn nhảy. Vừa đỡ xong bấm Đánh để phản đòn.
+Người 1: A D, W nhảy, S ngồi, J đánh, K mạnh, L né, giữ Shift để đỡ, U chiêu, I nộ.
+Người 2: phím mũi tên, phím 1 đến 5, phím 0 để đỡ.
 
 ## Dựng lại APK
 

@@ -1,7 +1,7 @@
 const KEY = "bo-chien-si-fight-v1";
 
 export function blank() {
-  return { wins: 0, losses: 0, arcade: 0, bestSurvival: 0, bestCombo: 0, mute: false };
+  return { wins: 0, losses: 0, arcade: 0, bestSurvival: 0, bestCombo: 0, mute: false, fighter: "bull" };
 }
 
 export function load() {

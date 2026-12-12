@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build:single": "node scripts/stage-web.mjs",
-    "apk": "npm run build:single && bash android/build.sh"
+    "apk": "MUSIC_DIRS=web/audio python3 scripts/make-music.py && npm run build:single && bash android/build.sh"
   },
   "dependencies": {
     "react": "^19.2.0",

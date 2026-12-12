@@ -11,10 +11,10 @@ export const MOVE_NAME = {
 };
 
 export const MOVES = {
-  light: { startup: 5, active: 3, recovery: 10, dmg: 70, kb: 8, hitstun: 14, blockstun: 9, reach: 54, high: 78, low: 46, height: "mid" },
-  heavy: { startup: 10, active: 4, recovery: 18, dmg: 140, kb: 18, hitstun: 20, blockstun: 14, reach: 72, high: 86, low: 40, height: "mid" },
-  clight: { startup: 6, active: 3, recovery: 11, dmg: 60, kb: 6, hitstun: 13, blockstun: 9, reach: 50, high: 42, low: 8, height: "low" },
-  cheavy: { startup: 12, active: 4, recovery: 20, dmg: 150, kb: 26, hitstun: 22, blockstun: 16, reach: 78, high: 36, low: 4, height: "low" },
+  light: { startup: 5, active: 3, recovery: 9, dmg: 70, kb: 4, hitstun: 18, blockstun: 9, reach: 58, high: 78, low: 46, height: "mid" },
+  heavy: { startup: 9, active: 4, recovery: 16, dmg: 130, kb: 14, hitstun: 22, blockstun: 14, reach: 78, high: 86, low: 40, height: "mid" },
+  clight: { startup: 6, active: 3, recovery: 10, dmg: 60, kb: 3, hitstun: 17, blockstun: 9, reach: 54, high: 42, low: 8, height: "low" },
+  cheavy: { startup: 11, active: 4, recovery: 18, dmg: 140, kb: 20, hitstun: 22, blockstun: 15, reach: 82, high: 36, low: 4, height: "low" },
   jlight: { startup: 6, active: 5, recovery: 8, dmg: 80, kb: 10, hitstun: 14, blockstun: 10, reach: 52, high: 70, low: 36, height: "high" },
   jheavy: { startup: 9, active: 4, recovery: 12, dmg: 150, kb: 16, hitstun: 18, blockstun: 12, reach: 66, high: 78, low: 28, height: "high" },
   special: { startup: 13, active: 5, recovery: 20, dmg: 190, kb: 30, hitstun: 22, blockstun: 16, reach: 118, high: 80, low: 28, height: "mid" },
@@ -23,8 +23,8 @@ export const MOVES = {
 
 /** Đòn được phép hủy vào sau khi đã trúng. */
 export const CANCEL = {
-  light: ["heavy"],
-  clight: ["cheavy"],
+  light: ["light", "heavy"],
+  clight: ["clight", "cheavy"],
   heavy: ["special", "super"],
   cheavy: ["special", "super"],
   special: ["super"],

@@ -65,7 +65,9 @@ body[data-layout="2p"] .dpad { width: 46%; }
 }
 .wood h1, .panel h2 { margin: 6px 0; }
 .sub, .help { margin: 6px 0; font-size: 14px; line-height: 1.4; }
-.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+.cast button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-height: 52px; }
+.cast small { font-weight: 650; opacity: .7; font-size: 11px; }
 button.go { background: #f4c542; box-shadow: 0 3px 0 #d7a62a; }
 #turn {
   display: none; position: fixed; inset: 0; z-index: 9;

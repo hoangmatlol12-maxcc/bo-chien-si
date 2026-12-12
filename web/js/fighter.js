@@ -32,6 +32,8 @@ export function createFighter(def, x) {
     counter: false,
     ko: false,
     buf: null,
+    bufAge: 0,
+    chain: 0,
   };
 }
 
@@ -51,7 +53,40 @@ function holdingBack(f, opp, held) {
   return away < 0 ? held.left : held.right;
 }
 
+function moveOf(f) {
+  const base = MOVES[f.move];
+  if (!base) return null;
+  const d = f.def;
+  return {
+    ...base,
+    startup: Math.max(3, base.startup + (d.startup || 0)),
+    reach: Math.round(base.reach * (d.reach || 1)),
+    hitstun: base.hitstun + (d.stun || 0),
+  };
+}
+
+function note(f, edge) {
+  if (edge.super) f.buf = "super";
+  else if (edge.special) f.buf = "special";
+  else if (edge.heavy) f.buf = "heavy";
+  else if (edge.light) f.buf = "light";
+  if (edge.light || edge.heavy || edge.special || edge.super) f.bufAge = 0;
+  else f.bufAge += 1;
+  if (f.bufAge > 12) f.buf = null;
+}
+
+function buffered(f, edge) {
+  return {
+    light: edge.light || f.buf === "light",
+    heavy: edge.heavy || f.buf === "heavy",
+    special: edge.special || f.buf === "special",
+    super: edge.super || f.buf === "super",
+  };
+}
 function startMove(f, name, counter) {
+  const follow = f.state === "attack";
+  if (!follow) f.chain = 0;
+  else if (name === "light" || name === "clight") f.chain += 1;
   f.state = "attack";
   f.move = name;
   f.frame = counter ? 2 : 0;
@@ -77,12 +112,14 @@ export function stepFighter(f, input, opp, stage) {
   f.invuln = Math.max(0, f.invuln - 1);
   f.guarding = false;
   f.guardLow = false;
+  note(f, edge);
   if (f.hitstop > 0) {
     f.hitstop -= 1;
     if (edge.super) f.buf = "super";
     else if (edge.special) f.buf = "special";
     else if (edge.heavy) f.buf = "heavy";
     else if (edge.light) f.buf = "light";
+    if (edge.light || edge.heavy || edge.special || edge.super) f.bufAge = 0;
     return;
   }
   if (f.ko) return;
@@ -127,16 +164,12 @@ export function stepFighter(f, input, opp, stage) {
   }
 
   if (f.state === "attack") {
-    const mv = MOVES[f.move];
+    const mv = moveOf(f);
     f.frame += 1;
-    const canCancel = f.connected && f.frame <= mv.startup + mv.active + 8;
+    const pressed = buffered(f, edge);
+    const canCancel = f.connected && f.frame <= mv.startup + mv.active + 10;
     if (canCancel) {
-      const next = cancelInto(f, {
-        light: edge.light || f.buf === "light",
-        heavy: edge.heavy || f.buf === "heavy",
-        special: edge.special || f.buf === "special",
-        super: edge.super || f.buf === "super",
-      });
+      const next = cancelInto(f, pressed);
       if (next) {
         f.buf = null;
         if (next === "super") f.super = 0;
@@ -144,8 +177,9 @@ export function stepFighter(f, input, opp, stage) {
         return;
       }
     }
-    if (f.move === "special" && f.frame < mv.startup + mv.active) f.x += f.facing * 7;
-    if (f.move === "super" && f.frame < mv.startup + mv.active) f.x += f.facing * 9;
+    const dash = f.def.dash || 7;
+    if (f.move === "special" && f.frame < mv.startup + mv.active) f.x += f.facing * dash;
+    if (f.move === "super" && f.frame < mv.startup + mv.active) f.x += f.facing * (dash + 2);
     physics(f, stage);
     if (f.frame >= mv.startup + mv.active + mv.recovery) {
       f.state = f.onGround ? (held.down ? "crouch" : "idle") : "jump";
@@ -169,26 +203,30 @@ export function stepFighter(f, input, opp, stage) {
     return;
   }
 
+  const want = buffered(f, edge);
   if (edge.dodge) {
     startDodge(f);
     return;
   }
-  if (edge.super && f.super >= 100) {
+  if (want.super && f.super >= 100) {
     f.super = 0;
+    f.buf = null;
     startMove(f, "super", false);
     return;
   }
-  if (edge.special) {
+  if (want.special) {
+    f.buf = null;
     startMove(f, "special", false);
     return;
   }
-  if (edge.light || edge.heavy) {
+  if (want.light || want.heavy) {
+    f.buf = null;
     const low = held.down;
-    startMove(f, edge.heavy ? (low ? "cheavy" : "heavy") : (low ? "clight" : "light"), false);
+    startMove(f, want.heavy ? (low ? "cheavy" : "heavy") : (low ? "clight" : "light"), false);
     return;
   }
   if (held.up) {
-    f.vy = 12.2;
+    f.vy = f.def.jump || 12.2;
     f.onGround = false;
     f.airUsed = false;
     f.state = "jump";
@@ -224,9 +262,10 @@ function cancelInto(f, edge) {
   const list = CANCEL[f.move] || [];
   if (edge.super && list.includes("super") && f.super >= 100) return "super";
   if (edge.special && list.includes("special")) return "special";
-  if (edge.heavy && (list.includes("heavy") || list.includes("cheavy"))) {
-    return f.move === "clight" ? "cheavy" : "heavy";
-  }
+  if (edge.heavy && list.includes("heavy")) return "heavy";
+  if (edge.heavy && list.includes("cheavy")) return "cheavy";
+  if (edge.light && list.includes("light") && f.chain < 1) return "light";
+  if (edge.light && list.includes("clight") && f.chain < 1) return "clight";
   return null;
 }
 
@@ -248,7 +287,7 @@ function physics(f, stage) {
 
 export function attackBox(f, stage) {
   if (f.state !== "attack" || !f.move) return null;
-  const mv = MOVES[f.move];
+  const mv = moveOf(f);
   if (f.frame < mv.startup || f.frame >= mv.startup + mv.active) return null;
   const foot = stage.ground - f.y;
   const x0 = f.x + f.facing * 18;
@@ -281,8 +320,7 @@ export function resolveHit(att, def, stage, fx) {
   def.hitBy = att.attackId;
   att.connected = true;
   const mv = box.mv;
-  const power = att.def.power || 1;
-  const dmg = Math.round(mv.dmg * power * (att.counter ? 1.3 : 1));
+  const dmg = Math.round(mv.dmg * (att.def.power || 1) * (att.counter ? 1.35 : 1) * (1 - (def.def.armor || 0)));
   const blocked = def.guarding && (mv.height === "mid" || (mv.height === "low" ? def.guardLow : !def.guardLow));
   const point = { x: (Math.max(box.x0, def.x - 24) + Math.min(box.x1, def.x + 24)) / 2, y: stage.ground - 70 - def.y };
   if (blocked) {
@@ -294,8 +332,8 @@ export function resolveHit(att, def, stage, fx) {
     def.stunLen = mv.blockstun;
     def.vx = att.facing * 2;
     att.super = Math.min(100, att.super + 3);
-    att.hitstop = 4;
-    def.hitstop = 4;
+    att.hitstop = 5;
+    def.hitstop = 5;
     fx.push({ kind: "block", x: point.x, y: point.y, life: 8 });
     return "block";
   }
@@ -304,7 +342,7 @@ export function resolveHit(att, def, stage, fx) {
   def.state = "hitstun";
   def.frame = 0;
   def.stunLen = mv.hitstun;
-  def.vx = att.facing * (mv.kb * 0.28);
+  def.vx = att.facing * (mv.kb * 0.18) / (def.def.weight || 1);
   if (mv.kb >= 26) {
     def.vy = 7;
     def.onGround = false;
@@ -312,12 +350,12 @@ export function resolveHit(att, def, stage, fx) {
   }
   def.hurt = 8;
   att.combo = chained ? att.combo + 1 : 1;
-  att.comboText = chained ? `${att.comboText} › ${label(att.move)}` : label(att.move);
+  att.comboText = chained ? `${att.comboText} › ${label(att)}` : label(att);
   if (!mv.super) att.super = Math.min(100, att.super + 12);
   def.super = Math.min(100, def.super + 6);
-  att.hitstop = mv.super ? 10 : 6;
+  att.hitstop = mv.super ? 12 : 8;
   def.hitstop = att.hitstop;
-  fx.push({ kind: mv.super ? "super" : "hit", x: point.x, y: point.y, life: mv.super ? 16 : 10, text: String(dmg) });
+  fx.push({ kind: mv.super ? "super" : "hit", x: point.x, y: point.y, life: mv.super ? 18 : 12, text: String(dmg) });
   if (def.hp <= 0) {
     def.hp = 0;
     def.ko = true;
@@ -326,8 +364,10 @@ export function resolveHit(att, def, stage, fx) {
   return "hit";
 }
 
-function label(move) {
-  return move === "light" || move === "clight" || move === "jlight" ? "Đánh" : move === "heavy" || move === "cheavy" || move === "jheavy" ? "Mạnh" : move === "special" ? "Húc" : "Nộ";
+function label(att) {
+  if (att.move === "special") return att.def.special || "Chiêu";
+  if (att.move === "super") return att.def.superName || "Nộ";
+  return att.move === "light" || att.move === "clight" || att.move === "jlight" ? "Đánh" : "Mạnh";
 }
 
 export function separate(a, b, stage) {

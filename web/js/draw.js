@@ -70,10 +70,7 @@ function shadow(ctx, x, y) {
 }
 
 function poseShift(f) {
-  if (f.state === "attack" && f.move) {
-    const wind = f.frame < 8 ? -6 : 10;
-    return wind;
-  }
+  if (f.state === "attack" && f.move) return f.frame < 7 ? -10 : 22;
   if (f.state === "hitstun") return -8;
   if (f.state === "dodge") return -12;
   if (f.ko) return 16;
@@ -84,7 +81,7 @@ export function drawFighter(ctx, f, stage, time) {
   const y = stage.ground - f.y;
   ctx.save();
   ctx.translate(f.x, y);
-  ctx.scale(f.facing, 1);
+  ctx.scale(f.facing * 1.18, 1.18);
   const bob = f.state === "walk" ? Math.sin(time * 0.4) * 3 : Math.sin(time * 0.08) * 1.4;
   ctx.translate(poseShift(f), f.ko ? 18 : bob);
   if (f.hurt > 4) ctx.globalAlpha = 0.75;
@@ -92,6 +89,9 @@ export function drawFighter(ctx, f, stage, time) {
   if (f.def.kind === "slime") drawSlime(ctx, f, time);
   else if (f.def.kind === "wolf") drawWolf(ctx, f, time);
   else if (f.def.kind === "shroom") drawShroom(ctx, f, time);
+  else if (f.def.kind === "tiger") drawTiger(ctx, f, time);
+  else if (f.def.kind === "rooster") drawRooster(ctx, f, time);
+  else if (f.def.kind === "turtle") drawTurtle(ctx, f, time);
   else drawBull(ctx, f, time);
   ctx.restore();
 }
@@ -108,7 +108,7 @@ function drawBull(ctx, f, time) {
   ctx.moveTo(8, crouch ? -8 : -16);
   ctx.lineTo(10 - leg, 0);
   ctx.stroke();
-  ctx.fillStyle = f.hurt > 0 ? "#fff" : "#f08a3c";
+  ctx.fillStyle = f.hurt > 0 ? "#fff" : f.def.coat || "#f08a3c";
   rr(ctx, -20, crouch ? -42 : -58, 40, crouch ? 30 : 40, 12);
   ctx.fill();
   ctx.fillStyle = "#fff1d6";
@@ -210,6 +210,83 @@ function drawShroom(ctx, f) {
   }
 }
 
+function drawTiger(ctx, f, time) {
+  const leg = f.state === "walk" ? Math.sin(time * 0.5) * 6 : 0;
+  ctx.fillStyle = f.hurt > 0 ? "#fff" : "#e07a2f";
+  rr(ctx, -24, -58, 46, 36, 12);
+  ctx.fill();
+  ctx.fillStyle = "#2a2118";
+  ctx.fillRect(-8, -50, 4, 22);
+  ctx.fillRect(4, -46, 4, 18);
+  ctx.fillStyle = "#fff6df";
+  ctx.beginPath();
+  ctx.ellipse(18, -40, 12, 10, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#5a3a22";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(24, -36);
+  ctx.lineTo(40 + (f.state === "attack" ? 14 : 0), -28);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-6, -20);
+  ctx.lineTo(-8 + leg, 0);
+  ctx.moveTo(10, -20);
+  ctx.lineTo(12 - leg, 0);
+  ctx.stroke();
+}
+
+function drawRooster(ctx, f, time) {
+  const hop = f.state === "jump" ? -6 : Math.sin(time * 0.3) * 2;
+  ctx.fillStyle = f.hurt > 0 ? "#fff" : "#f4e2c0";
+  ctx.beginPath();
+  ctx.ellipse(0, -36 + hop, 16, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#e2533a";
+  ctx.beginPath();
+  ctx.moveTo(-4, -54 + hop);
+  ctx.lineTo(2, -68 + hop);
+  ctx.lineTo(8, -52 + hop);
+  ctx.fill();
+  ctx.fillStyle = "#f0b429";
+  ctx.beginPath();
+  ctx.moveTo(12, -38 + hop);
+  ctx.lineTo(28 + (f.state === "attack" ? 12 : 0), -34 + hop);
+  ctx.lineTo(12, -30 + hop);
+  ctx.fill();
+  ctx.strokeStyle = "#5a3a22";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-4, -16);
+  ctx.lineTo(-6, 0);
+  ctx.moveTo(6, -16);
+  ctx.lineTo(8, 0);
+  ctx.stroke();
+}
+
+function drawTurtle(ctx, f) {
+  ctx.fillStyle = f.hurt > 0 ? "#fff" : "#3e8f62";
+  ctx.beginPath();
+  ctx.ellipse(-2, -28, 26, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#6b8f62";
+  ctx.beginPath();
+  ctx.ellipse(0, -34, 16, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = f.hurt > 0 ? "#fff" : "#d8c09a";
+  ctx.beginPath();
+  ctx.arc(16, -24, 9, 0, Math.PI * 2);
+  ctx.fill();
+  if (f.state === "attack") {
+    ctx.strokeStyle = "#5a3a22";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(20, -20);
+    ctx.lineTo(36, -12);
+    ctx.stroke();
+  }
+}
+
 export function drawFx(ctx, list) {
   for (const p of list) {
     ctx.globalAlpha = Math.max(0, p.life / 12);
@@ -220,10 +297,18 @@ export function drawFx(ctx, list) {
       ctx.arc(p.x, p.y, 16, 0, Math.PI * 2);
       ctx.stroke();
     } else {
-      ctx.fillStyle = p.kind === "super" ? "#f4c542" : "#fff";
+      ctx.fillStyle = p.kind === "super" ? "#f4c542" : "#fff6df";
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.kind === "super" ? 22 : 8, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.kind === "super" ? 28 : 12, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#e85d4c";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 18, p.y);
+      ctx.lineTo(p.x + 18, p.y - 8);
+      ctx.moveTo(p.x - 10, p.y + 10);
+      ctx.lineTo(p.x + 16, p.y + 4);
+      ctx.stroke();
       if (p.text) {
         ctx.fillStyle = "#fff6df";
         ctx.font = "800 16px Segoe UI, sans-serif";
