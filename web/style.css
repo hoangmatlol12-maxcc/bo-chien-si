@@ -64,7 +64,8 @@ body[data-layout="2p"] .dpad { width: 46%; }
   text-align: center; color: #4a2b10;
 }
 .wood h1, .panel h2 { margin: 6px 0; }
-.sub, .help { margin: 6px 0; font-size: 14px; line-height: 1.4; }
+.line { margin: 4px 0; font-size: 15px; }
+.line b { color: #6a4018; }
 .cast { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
 .cast button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; min-height: 52px; }
 .cast small { font-weight: 650; opacity: .7; font-size: 11px; }

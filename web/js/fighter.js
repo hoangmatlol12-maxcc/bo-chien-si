@@ -320,7 +320,8 @@ export function resolveHit(att, def, stage, fx) {
   def.hitBy = att.attackId;
   att.connected = true;
   const mv = box.mv;
-  const dmg = Math.round(mv.dmg * (att.def.power || 1) * (att.counter ? 1.35 : 1) * (1 - (def.def.armor || 0)));
+  const armor = def.breakArmor ? 0 : (def.def.armor || 0);
+  const dmg = Math.round(mv.dmg * (att.def.power || 1) * (att.counter ? 1.35 : 1) * (1 - armor));
   const blocked = def.guarding && (mv.height === "mid" || (mv.height === "low" ? def.guardLow : !def.guardLow));
   const point = { x: (Math.max(box.x0, def.x - 24) + Math.min(box.x1, def.x + 24)) / 2, y: stage.ground - 70 - def.y };
   if (blocked) {

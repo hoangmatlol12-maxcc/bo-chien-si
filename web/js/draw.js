@@ -92,6 +92,8 @@ export function drawFighter(ctx, f, stage, time) {
   else if (f.def.kind === "tiger") drawTiger(ctx, f, time);
   else if (f.def.kind === "rooster") drawRooster(ctx, f, time);
   else if (f.def.kind === "turtle") drawTurtle(ctx, f, time);
+  else if (f.def.kind === "snake") drawSnake(ctx, f, time);
+  else if (f.def.kind === "scorp") drawScorp(ctx, f, time);
   else drawBull(ctx, f, time);
   ctx.restore();
 }
@@ -265,7 +267,7 @@ function drawRooster(ctx, f, time) {
 }
 
 function drawTurtle(ctx, f) {
-  ctx.fillStyle = f.hurt > 0 ? "#fff" : "#3e8f62";
+  ctx.fillStyle = f.hurt > 0 ? "#fff" : f.def.coat || "#3e8f62";
   ctx.beginPath();
   ctx.ellipse(-2, -28, 26, 18, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -284,6 +286,51 @@ function drawTurtle(ctx, f) {
     ctx.moveTo(20, -20);
     ctx.lineTo(36, -12);
     ctx.stroke();
+  }
+}
+
+function drawSnake(ctx, f, time) {
+  const wave = Math.sin(time * 0.25) * 6;
+  ctx.strokeStyle = f.hurt > 0 ? "#fff" : f.def.coat || "#3f6b32";
+  ctx.lineWidth = 14;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-30, -10);
+  ctx.quadraticCurveTo(-10, -28 + wave, 10, -16);
+  ctx.quadraticCurveTo(28, -4, 40 + (f.state === "attack" ? 16 : 0), -20);
+  ctx.stroke();
+  ctx.fillStyle = "#e7f0c8";
+  ctx.beginPath();
+  ctx.arc(36, -22, 7, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawScorp(ctx, f) {
+  ctx.fillStyle = f.hurt > 0 ? "#fff" : f.def.coat || "#c4511a";
+  rr(ctx, -18, -36, 36, 22, 8);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(16, -28, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#7a2e10";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-8, -34);
+  ctx.quadraticCurveTo(-20, -62, 8, -58);
+  ctx.lineTo(16 + (f.state === "attack" ? 14 : 0), -40);
+  ctx.stroke();
+}
+
+export function drawZones(ctx, match, stage) {
+  for (const z of match.zones || []) {
+    const warn = z.age < z.warn;
+    ctx.globalAlpha = warn ? 0.28 + (z.age / z.warn) * 0.25 : 0.5;
+    ctx.fillStyle = z.kind === "fire" ? "#e25822" : z.kind === "quake" ? "#e2b43a" : "#67a33a";
+    const full = z.kind === "quake";
+    const x = full ? stage.left : z.x - z.w / 2;
+    const w = full ? stage.right - stage.left : z.w;
+    ctx.fillRect(x, stage.ground - (warn ? 6 : 14), w, warn ? 8 : 18);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -333,6 +380,11 @@ export function drawHud(ctx, match, stage) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(match.mode === "train" ? "∞" : String(sec), stage.w / 2, 30);
+  if (match.hint && match.tickN < 240) {
+    ctx.font = "700 13px Segoe UI, sans-serif";
+    ctx.fillStyle = "#163024";
+    ctx.fillText(match.hint, stage.w / 2, 58);
+  }
   if (match.banner) {
     ctx.font = "800 28px Segoe UI, sans-serif";
     ctx.lineWidth = 4;
