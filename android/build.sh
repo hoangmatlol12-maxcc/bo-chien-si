@@ -51,7 +51,7 @@ echo "version:     $VERSION_NAME ($VERSION_CODE)"
 B="$AND/build"
 rm -rf "$B"
 mkdir -p "$B/assets" "$B/classes" "$B/dex"
-cp "$ROOT/dist-single/index.html" "$B/assets/index.html"
+cp -a "$ROOT/dist-single/." "$B/assets/"
 
 "$BT/aapt2" compile --dir "$AND/app/res" -o "$B/res.zip"
 "$BT/aapt2" link -o "$B/base.apk" \

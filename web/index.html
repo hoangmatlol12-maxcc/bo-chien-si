@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8fd4ef">
+<title>Bò Chiến Sĩ</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body data-mode="menu" data-layout="1p">
+<canvas id="c"></canvas>
+<button id="pause" type="button" aria-label="Tạm dừng">❚❚</button>
+<div id="train" hidden>
+  <button type="button" data-dummy="stand">Đứng</button>
+  <button type="button" data-dummy="block">Đỡ</button>
+  <button type="button" data-dummy="attack">Đánh</button>
+  <button type="button" data-dummy="reset">Đặt lại</button>
+</div>
+<div id="pad">
+  <div class="side p1">
+    <div class="dpad">
+      <button class="up" type="button" data-p="0" data-act="up" data-kind="press" aria-label="Nhảy">↑</button>
+      <button class="left" type="button" data-p="0" data-act="left" data-kind="hold" aria-label="Trái">←</button>
+      <button class="right" type="button" data-p="0" data-act="right" data-kind="hold" aria-label="Phải">→</button>
+      <button class="down" type="button" data-p="0" data-act="down" data-kind="hold" aria-label="Ngồi">↓</button>
+    </div>
+    <div class="face">
+      <button type="button" data-p="0" data-act="light" data-kind="press">Đánh</button>
+      <button type="button" data-p="0" data-act="heavy" data-kind="press">Mạnh</button>
+      <button type="button" data-p="0" data-act="dodge" data-kind="press">Né</button>
+      <button type="button" data-p="0" data-act="block" data-kind="hold">Đỡ</button>
+      <button type="button" data-p="0" data-act="special" data-kind="press">Chiêu</button>
+      <button id="b-super" type="button" data-p="0" data-act="super" data-kind="press">Nộ</button>
+    </div>
+  </div>
+  <div class="side p2" hidden>
+    <div class="face">
+      <button type="button" data-p="1" data-act="light" data-kind="press">Đánh</button>
+      <button type="button" data-p="1" data-act="heavy" data-kind="press">Mạnh</button>
+      <button type="button" data-p="1" data-act="special" data-kind="press">Chiêu</button>
+      <button type="button" data-p="1" data-act="block" data-kind="hold">Đỡ</button>
+    </div>
+    <div class="dpad">
+      <button class="up" type="button" data-p="1" data-act="up" data-kind="press" aria-label="Nhảy">↑</button>
+      <button class="left" type="button" data-p="1" data-act="left" data-kind="hold" aria-label="Trái">←</button>
+      <button class="right" type="button" data-p="1" data-act="right" data-kind="hold" aria-label="Phải">→</button>
+      <button class="down" type="button" data-p="1" data-act="down" data-kind="hold" aria-label="Ngồi">↓</button>
+    </div>
+  </div>
+</div>
+<div id="overlay"></div>
+<div id="turn">
+  <div>
+    <div class="wood"><h1>Bò Chiến Sĩ</h1></div>
+    <p>Xoay ngang điện thoại để vào đấu trường</p>
+  </div>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

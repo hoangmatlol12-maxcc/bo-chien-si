@@ -55,14 +55,16 @@ public class MainActivity extends Activity {
                 Uri url = request.getUrl();
                 if (url == null || !HOST.equals(url.getHost())) return null;
                 String path = url.getPath();
-                if (path == null || path.equals("/") || path.equals("/index.html")) {
-                    try {
-                        return new WebResourceResponse("text/html", "utf-8", getAssets().open("index.html"));
-                    } catch (Exception e) {
-                        return null;
-                    }
+                if (path == null || path.contains("..")) {
+                    return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
                 }
-                return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                if (path.equals("/")) path = "/index.html";
+                String asset = path.startsWith("/") ? path.substring(1) : path;
+                try {
+                    return new WebResourceResponse(mime(asset), "utf-8", getAssets().open(asset));
+                } catch (Exception e) {
+                    return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+                }
             }
 
             @Override
@@ -83,6 +85,13 @@ public class MainActivity extends Activity {
         if (state == null || web.restoreState(state) == null) {
             web.loadUrl(START_URL);
         }
+    }
+
+    private static String mime(String asset) {
+        if (asset.endsWith(".js")) return "text/javascript";
+        if (asset.endsWith(".css")) return "text/css";
+        if (asset.endsWith(".html")) return "text/html";
+        return "application/octet-stream";
     }
 
     @SuppressWarnings("deprecation")
