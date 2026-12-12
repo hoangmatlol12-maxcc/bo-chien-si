@@ -31,6 +31,14 @@ if (/<script\b[^>]*\bsrc=/.test(html) || /<link\b[^>]*rel="stylesheet"/.test(htm
   console.error("Chưa nhúng hết JS/CSS vào index.html");
   process.exit(1);
 }
+
+const scriptTag = html.match(/<script>[\s\S]*<\/script>/);
+if (!scriptTag) {
+  console.error("Không thấy script đã nhúng");
+  process.exit(1);
+}
+html = html.split(scriptTag[0]).join("");
+html = html.split("</body>").join(`${scriptTag[0]}\n</body>`);
 if (!jsText.includes("Bắt đầu") && !html.includes("Bắt đầu")) {
   console.error("Bundle không chứa chữ của game");
   process.exit(1);
