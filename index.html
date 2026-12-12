@@ -1,13 +1,856 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="vi">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#143024" />
-    <title>Bò Chiến Sĩ</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8fd4ef">
+<title>Bò Chiến Sĩ</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: #8fd4ef;
+    font-family: "Segoe UI", "Noto Sans", system-ui, sans-serif;
+    touch-action: none; user-select: none;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #pause {
+    position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+    z-index: 4; width: 46px; height: 46px; border: 0; border-radius: 14px;
+    background: #163024; color: #fff6df; font-size: 16px; font-weight: 800;
+    display: none; box-shadow: 0 3px 0 #0c1c14;
+  }
+  body[data-mode="battle"] #pause { display: grid; place-items: center; }
+  #pad { display: none; position: fixed; inset: auto 0 max(8px, env(safe-area-inset-bottom)) 0; z-index: 4; pointer-events: none; padding: 0 12px; }
+  body[data-mode="battle"] #pad { display: flex; justify-content: space-between; align-items: flex-end; }
+  #pad .side { display: flex; gap: 10px; pointer-events: auto; }
+  #pad .right { display: grid; grid-template-columns: 68px 68px; gap: 8px; }
+  #pad button {
+    width: 72px; height: 72px; border: 0; border-radius: 50%;
+    background: #fff4dc; color: #5a3a18; font-weight: 800; font-size: 13px;
+    box-shadow: 0 4px 0 #e2c48a, 0 6px 10px rgba(60,40,10,.18);
+    display: grid; place-items: center; line-height: 1.05;
+  }
+  #pad button small { display: block; font-size: 10px; font-weight: 700; opacity: .7; }
+  #pad button.hot { background: #f4c542; }
+  #pad button.locked { filter: grayscale(.4); opacity: .55; }
+  #pad button:active { transform: translateY(2px); box-shadow: 0 2px 0 #e2c48a; }
+  #overlay { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 12px; background: rgba(18,48,28,.28); }
+  #overlay[hidden] { display: none; }
+  .panel {
+    width: min(680px, 100%);
+    background: rgba(255,250,240,.94);
+    border: 3px solid #f0d7a4;
+    border-radius: 22px;
+    padding: 12px 14px 14px;
+    color: #3a2a1a;
+    box-shadow: 0 12px 30px rgba(40,30,10,.18);
+  }
+  .wood {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    background: linear-gradient(#e7a85c, #c47d34);
+    color: #4a2b10;
+    border-radius: 16px;
+    border: 4px solid #8a5324;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.35);
+    padding: 8px 14px;
+  }
+  .wood h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); letter-spacing: .02em; }
+  .sub { text-align: center; margin: 6px 0 8px; font-size: 13px; color: #6b5130; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button.act, .row button {
+    border: 0; border-radius: 14px; min-height: 42px; padding: 8px 12px;
+    font-weight: 800; font-size: 15px; color: #3a2a1a; background: #fff;
+    box-shadow: 0 3px 0 #ead9b4;
+  }
+  button.go { width: 100%; background: #f4c542; box-shadow: 0 4px 0 #d7a62a; font-size: 18px; min-height: 48px; margin: 4px 0 8px; }
+  button.ghost { background: #e7f6ea; }
+  .stat { display: flex; justify-content: space-between; gap: 8px; align-items: center; background: #fff; border-radius: 14px; padding: 8px 10px; margin-top: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .card { background: #fff; border-radius: 14px; padding: 8px; text-align: center; }
+  .card p { margin: 4px 0; font-size: 13px; }
+  .help { font-size: 14px; line-height: 1.45; margin: 6px 0; }
+  #turn {
+    display: none; position: fixed; inset: 0; z-index: 9;
+    background: linear-gradient(#c8f0a4, #8fd4ef);
+    place-items: center; text-align: center; padding: 24px; color: #3a2a1a;
+  }
+  #turn .wood { max-width: 420px; }
+  #turn p { font-size: 18px; font-weight: 700; }
+  @media (orientation: portrait) {
+    #turn { display: grid; }
+    canvas, #pad, #pause, #overlay { display: none !important; }
+  }
+</style>
+</head>
+<body data-mode="menu">
+<canvas id="c"></canvas>
+<button id="pause" type="button" aria-label="Tạm dừng">❚❚</button>
+<div id="pad">
+  <div class="side">
+    <button type="button" data-hold="left" aria-label="Trái">◀</button>
+    <button type="button" data-hold="right" aria-label="Phải">▶</button>
+  </div>
+  <div class="right">
+    <button type="button" data-tap="attack" aria-label="Đánh">Đánh<small>J</small></button>
+    <button type="button" data-tap="dodge" aria-label="Né">Né<small>K</small></button>
+    <button type="button" data-tap="skill" id="b-skill" aria-label="Chiêu">Chiêu<small id="s-skill">L</small></button>
+    <button type="button" data-tap="ult" id="b-ult" aria-label="Nộ">Nộ<small id="s-ult">U</small></button>
+  </div>
+</div>
+<div id="overlay"></div>
+<div id="turn">
+  <div>
+    <div class="wood"><h1>Bò Chiến Sĩ</h1></div>
+    <p>Xoay ngang điện thoại để chơi</p>
+  </div>
+</div>
+<script>
+(() => {
+  const KEY = "bo-chien-si-land-v1";
+  const STAGES = [
+    { name: "Rừng Xanh", sky0: "#8fd4ef", sky1: "#dff6c4", grass: "#67b84e", dirt: "#c4a15a", leaf: "#2f9a45", pine: "#1f7a38" },
+    { name: "Hang Động", sky0: "#7f9aaf", sky1: "#d5e2cf", grass: "#6d9470", dirt: "#8d7860", leaf: "#3c6e52", pine: "#2a4f3c" },
+    { name: "Đồng Nắng", sky0: "#ffe39a", sky1: "#e4f6b0", grass: "#8bc34a", dirt: "#d2b06a", leaf: "#3aaa48", pine: "#2e8a3a" },
+  ];
+  const WORLD = 2400;
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  const overlay = document.getElementById("overlay");
+  let w = 960, h = 540, dpr = 1, t = 0, cam = 0, shake = 0;
+  let mode = "menu";
+  let stage = 0, wave = 0, waveWait = 0, waveArmed = false;
+  let banner = "", bannerT = 0, toast = "", toastT = 0;
+  const keys = new Set();
+  let prev = new Set();
+  const hold = { left: false, right: false };
+  const enemies = [];
+  const coins = [];
+  const shots = [];
+  const floats = [];
+  const spawnQ = [];
+  let audioCtx = null;
+
+  function blank() {
+    return { gold: 0, atk: 0, hp: 0, spd: 0, skill: false, ult: false, cleared: 0, kills: 0, picked: 0, bosses: 0, claimed: [], achievements: [], mute: false, shake: true };
+  }
+  let save = load();
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return blank();
+      const p = { ...blank(), ...JSON.parse(raw) };
+      p.claimed = Array.isArray(p.claimed) ? p.claimed : [];
+      p.achievements = Array.isArray(p.achievements) ? p.achievements : [];
+      return p;
+    } catch { return blank(); }
+  }
+  function persist() { localStorage.setItem(KEY, JSON.stringify(save)); }
+
+  const player = { x: 280, vx: 0, facing: 1, hp: 100, atkT: 0, atkCd: 0, dodgeT: 0, dodgeCd: 0, skillCd: 0, combo: 0, comboT: 0, iframes: 0, hurt: 0, energy: 20 };
+  const pet = { x: 200, facing: 1, cd: 0, atkT: 0 };
+
+  function maxHp() { return 100 + save.hp * 18; }
+  function atk() { return 12 + save.atk * 3; }
+  function speed() { return 250 * (1 + save.spd * 0.08); }
+  function petDmg() { return 6 + save.atk * 2; }
+
+  function unlockAudio() {
+    if (audioCtx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+  }
+  function sfx(kind) {
+    if (save.mute || !audioCtx) return;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    const map = { hit: [520, 0.06], coin: [880, 0.08], hurt: [180, 0.1], skill: [360, 0.16], ult: [220, 0.22], win: [660, 0.2] };
+    const [f, d] = map[kind] || [440, 0.05];
+    o.frequency.value = f;
+    o.type = kind === "hurt" ? "sawtooth" : "square";
+    g.gain.setValueAtTime(0.04, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + d);
+    o.start(now); o.stop(now + d);
+  }
+  function buzz(ms) { if (save.shake && navigator.vibrate) navigator.vibrate(ms); }
+
+  function say(s) { toast = s; toastT = 2; }
+  function ach(id) {
+    if (save.achievements.includes(id)) return;
+    save.achievements.push(id);
+    const names = { first: "Hạ gục đầu tiên", clear: "Xong Rừng Xanh", grown: "Đã nâng cấp 3 lần" };
+    say("Thành tích: " + (names[id] || id));
+    persist();
+  }
+
+  function resetRun(index) {
+    stage = index;
+    wave = 0;
+    waveWait = 0.7;
+    waveArmed = false;
+    enemies.length = 0; coins.length = 0; shots.length = 0; floats.length = 0; spawnQ.length = 0;
+    player.x = 280; player.facing = 1; player.hp = maxHp(); player.energy = 20;
+    player.atkT = player.atkCd = player.dodgeT = player.dodgeCd = player.skillCd = player.iframes = 0;
+    pet.x = 200;
+    banner = STAGES[stage].name; bannerT = 1.4;
+  }
+
+  function startStage(index) {
+    if (index > save.cleared) { say("Hãy xong màn trước"); return; }
+    resetRun(index);
+    mode = "battle";
+    document.body.dataset.mode = "battle";
+    overlay.hidden = true;
+    if (!save.seenHelp) { save.seenHelp = true; persist(); say("Trái/phải để chạy. Đánh và né."); }
+  }
+
+  function spawnPlan() {
+    if (wave >= 5) return;
+    const hard = stage;
+    banner = wave === 4 ? "Boss xuất hiện!" : "Đợt " + (wave + 1) + "/5";
+    bannerT = 1.5;
+    if (wave === 4) {
+      spawnQ.push({ at: t + 0.4, kind: "boss", hp: 160 + hard * 50 });
+      return;
+    }
+    const n = 3 + wave + hard;
+    for (let i = 0; i < n; i++) {
+      const elite = wave >= 2 && i === 0;
+      spawnQ.push({ at: t + 0.25 + i * 0.4, kind: elite ? "elite" : "slime", fast: wave > 0 && i % 2 === 0 });
+    }
+  }
+
+  function pushEnemy(spec) {
+    const fromRight = Math.random() > 0.25;
+    const x = fromRight ? cam + w + 30 : cam - 30;
+    if (spec.kind === "boss") {
+      enemies.push({ kind: "boss", x: cam + w - 80, y: 0, r: 46, hp: spec.hp, max: spec.hp, speed: 55, atk: 14, gold: 24, cd: 1.2, slam: 0, spit: 1.4, facing: -1, hurt: 0, alive: true });
+      return;
+    }
+    const elite = spec.kind === "elite";
+    enemies.push({ kind: spec.kind, x, y: 0, r: elite ? 28 : 20, hp: elite ? 46 + stage * 8 : 20 + stage * 4, max: elite ? 46 + stage * 8 : 20 + stage * 4, speed: (spec.fast ? 95 : 62) + stage * 6, atk: elite ? 12 : 8, gold: elite ? 7 : 3, cd: 0.4, facing: -1, hurt: 0, alive: true });
+  }
+
+  function float(x, y, text, color) { floats.push({ x, y, text, color, life: 0.7 }); }
+
+  function hurtEnemy(e, dmg, kb) {
+    if (!e.alive) return;
+    e.hp -= dmg;
+    e.hurt = 0.12;
+    e.x += (e.x >= player.x ? 1 : -1) * kb;
+    float(e.x, groundY() - e.r - 30, String(Math.round(dmg)), "#fff6df");
+    sfx("hit");
+    player.energy = Math.min(100, player.energy + 7);
+    if (e.hp <= 0) {
+      e.alive = false;
+      save.kills++;
+      if (save.kills >= 1) ach("first");
+      if (e.kind === "boss") save.bosses++;
+      dropCoin(e.x, e.gold);
+      buzz(e.kind === "boss" ? 30 : 12);
+      persist();
+    }
+  }
+
+  function strike(dmg, reach, heavy) {
+    shake = Math.min(10, shake + (heavy ? 5 : 2));
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - player.x;
+      if (dx * player.facing > -10 && Math.abs(dx) < reach + e.r) hurtEnemy(e, dmg, heavy ? 46 : 18);
+    }
+  }
+
+  function damagePlayer(n) {
+    if (player.iframes > 0 || player.dodgeT > 0 || mode !== "battle") return;
+    player.hp -= n;
+    player.iframes = 0.45;
+    player.hurt = 0.15;
+    shake = Math.min(10, shake + 4);
+    float(player.x, groundY() - 90, "-" + n, "#ffb4a8");
+    sfx("hurt");
+    buzz(16);
+    if (player.hp <= 0) {
+      player.hp = 0;
+      finish(false);
+    }
+  }
+
+  function dropCoin(x, n) { coins.push({ x, y: groundY() - 24, vy: -140, n, life: 8 }); }
+
+  function finish(win) {
+    mode = "result";
+    document.body.dataset.mode = "result";
+    if (win) {
+      const bonus = 18 + stage * 8;
+      save.gold += bonus;
+      if (stage === save.cleared && save.cleared < STAGES.length) save.cleared++;
+      if (save.cleared >= 1) ach("clear");
+      sfx("win");
+      say("Thưởng " + bonus + " vàng");
+    }
+    persist();
+    showOverlay();
+  }
+
+  function doAction(name) {
+    if (mode !== "battle") return;
+    if (name === "attack") {
+      if (player.atkCd > 0) return;
+      player.atkCd = 0.32;
+      player.atkT = 0.2;
+      player.combo = player.comboT > 0 ? (player.combo + 1) % 3 : 0;
+      player.comboT = 0.65;
+      const heavy = player.combo === 2;
+      strike(atk() * (heavy ? 1.55 : 1), heavy ? 96 : 74, heavy);
+    } else if (name === "dodge") {
+      if (player.dodgeCd > 0) return;
+      player.dodgeCd = 0.75;
+      player.dodgeT = 0.22;
+      player.iframes = 0.22;
+    } else if (name === "skill") {
+      if (!save.skill) { say("Mua Chiêu ở mục Nâng cấp"); return; }
+      if (player.skillCd > 0) return;
+      player.skillCd = 7;
+      sfx("skill");
+      shake = 6;
+      for (const e of enemies) if (e.alive && Math.abs(e.x - player.x) < 170) hurtEnemy(e, atk() * 1.7, 36);
+    } else if (name === "ult") {
+      if (!save.ult) { say("Mua Nộ ở mục Nâng cấp"); return; }
+      if (player.energy < 100) { say("Nộ chưa đầy"); return; }
+      player.energy = 0;
+      sfx("ult");
+      shake = 9;
+      buzz(28);
+      for (const e of enemies) if (e.alive && Math.abs(e.x - player.x) < 240) hurtEnemy(e, atk() * 2.8, 70);
+    }
+  }
+
+  function groundY() { return h * 0.78; }
+
+  function step(dt) {
+    t += dt;
+    bannerT -= dt; toastT -= dt;
+    shake *= Math.pow(0.04, dt);
+    if (mode !== "battle") {
+      cam += dt * 28;
+      if (cam > 800) cam = 0;
+      return;
+    }
+    const left = hold.left || keys.has("ArrowLeft") || keys.has("KeyA");
+    const right = hold.right || keys.has("ArrowRight") || keys.has("KeyD");
+    let dir = 0;
+    if (left) dir -= 1;
+    if (right) dir += 1;
+    if (dir) player.facing = dir > 0 ? 1 : -1;
+    if (edge("KeyJ") || edge("Space")) doAction("attack");
+    if (edge("KeyK")) doAction("dodge");
+    if (edge("KeyL")) doAction("skill");
+    if (edge("KeyU")) doAction("ult");
+    const sp = speed();
+    if (player.dodgeT > 0) {
+      player.x += player.facing * sp * 2.35 * dt;
+      player.dodgeT -= dt;
+      player.vx = player.facing * sp * 2.35;
+    } else {
+      player.vx = dir * sp * (player.atkT > 0.08 ? 0.35 : 1);
+      player.x += player.vx * dt;
+    }
+    player.x = Math.max(50, Math.min(WORLD - 50, player.x));
+    player.atkT = Math.max(0, player.atkT - dt);
+    player.atkCd = Math.max(0, player.atkCd - dt);
+    player.dodgeCd = Math.max(0, player.dodgeCd - dt);
+    player.skillCd = Math.max(0, player.skillCd - dt);
+    player.comboT = Math.max(0, player.comboT - dt);
+    player.iframes = Math.max(0, player.iframes - dt);
+    player.hurt = Math.max(0, player.hurt - dt);
+
+    const slot = player.x - player.facing * 70;
+    pet.x += (slot - pet.x) * Math.min(1, dt * 5);
+    pet.facing = pet.x < player.x ? 1 : -1;
+    pet.cd = Math.max(0, pet.cd - dt);
+    pet.atkT = Math.max(0, pet.atkT - dt);
+    let near = null, best = 86;
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const d = Math.abs(e.x - pet.x);
+      if (d < best) { best = d; near = e; }
+    }
+    if (near && pet.cd <= 0) { pet.cd = 0.9; pet.atkT = 0.18; hurtEnemy(near, petDmg(), 10); }
+
+    for (let i = spawnQ.length - 1; i >= 0; i--) if (t >= spawnQ[i].at) { pushEnemy(spawnQ[i]); spawnQ.splice(i, 1); }
+    const gy = groundY();
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      e.hurt = Math.max(0, e.hurt - dt);
+      e.cd = Math.max(0, e.cd - dt);
+      const dx = player.x - e.x;
+      e.facing = dx >= 0 ? 1 : -1;
+      if (e.kind === "boss") {
+        e.x += e.facing * e.speed * dt;
+        e.spit -= dt;
+        if (e.hp < e.max * 0.5 && e.spit <= 0) {
+          e.spit = 2.1;
+          shots.push({ x: e.x, y: gy - 50, vx: e.facing * 220, life: 2.2 });
+        }
+        e.slam -= dt;
+        if (e.slam > 0 && e.slam < 0.08) {
+          if (Math.abs(player.x - e.x) < 120) damagePlayer(16);
+          shake = 7;
+        }
+        if (e.slam <= 0 && Math.random() < dt * 0.35) e.slam = 0.7;
+      } else e.x += e.facing * e.speed * dt;
+      if (Math.abs(dx) < e.r + 26 && e.cd <= 0 && e.kind !== "boss") {
+        e.cd = 1;
+        damagePlayer(e.atk);
+      } else if (e.kind === "boss" && Math.abs(dx) < e.r + 20 && e.cd <= 0) {
+        e.cd = 1.1;
+        damagePlayer(e.atk);
+      }
+    }
+    for (let i = enemies.length - 1; i >= 0; i--) if (!enemies[i].alive) enemies.splice(i, 1);
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      s.x += s.vx * dt; s.life -= dt;
+      if (Math.abs(s.x - player.x) < 24) { damagePlayer(10); s.life = 0; }
+      if (s.life <= 0) shots.splice(i, 1);
+    }
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      c.vy += 520 * dt; c.y += c.vy * dt;
+      if (c.y > gy - 16) { c.y = gy - 16; c.vy *= -0.35; }
+      c.life -= dt;
+      if (Math.abs(c.x - player.x) < 36) {
+        save.gold += c.n; save.picked += c.n; sfx("coin"); float(c.x, c.y - 20, "+" + c.n, "#f4c542");
+        coins.splice(i, 1); persist();
+      } else if (c.life <= 0) coins.splice(i, 1);
+    }
+    for (let i = floats.length - 1; i >= 0; i--) { floats[i].y -= 28 * dt; floats[i].life -= dt; if (floats[i].life <= 0) floats.splice(i, 1); }
+
+    if (!waveArmed) {
+      waveWait -= dt;
+      if (waveWait <= 0) { waveArmed = true; spawnPlan(); }
+    } else if (spawnQ.length === 0 && enemies.length === 0) {
+      wave += 1;
+      if (wave >= 5) finish(true);
+      else { waveArmed = false; waveWait = 0.85; }
+    }
+
+    const view = w;
+    cam = Math.max(0, Math.min(WORLD - view, player.x - view * 0.38));
+    const skillBtn = document.getElementById("b-skill");
+    const ultBtn = document.getElementById("b-ult");
+    skillBtn.classList.toggle("locked", !save.skill);
+    ultBtn.classList.toggle("locked", !save.ult);
+    ultBtn.classList.toggle("hot", save.ult && player.energy >= 100);
+    document.getElementById("s-skill").textContent = player.skillCd > 0.1 ? Math.ceil(player.skillCd) : "L";
+    document.getElementById("s-ult").textContent = save.ult ? Math.floor(player.energy) : "U";
+  }
+
+  function edge(code) { return keys.has(code) && !prev.has(code); }
+
+  function rr(x, y, rw, rh, r) {
+    r = Math.min(r, rw / 2, rh / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + rw, y, x + rw, y + rh, r);
+    ctx.arcTo(x + rw, y + rh, x, y + rh, r);
+    ctx.arcTo(x, y + rh, x, y, r);
+    ctx.arcTo(x, y, x + rw, y, r);
+    ctx.closePath();
+  }
+
+  function drawWorld() {
+    const theme = STAGES[mode === "battle" || mode === "pause" || mode === "result" ? stage : Math.min(save.cleared, 2)];
+    const gy = groundY();
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, theme.sky0);
+    sky.addColorStop(1, theme.sky1);
+    ctx.fillStyle = sky;
+    ctx.fillRect(cam - 20, 0, w + 40, h);
+    ctx.fillStyle = "rgba(255,244,190,.9)";
+    ctx.beginPath();
+    ctx.arc(cam + w * 0.78, h * 0.16, 28, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 10; i++) {
+      const x = i * 280 - (cam * 0.25 % 280);
+      ctx.fillStyle = theme.pine;
+      ctx.beginPath();
+      ctx.moveTo(x, gy - 10);
+      ctx.lineTo(x + 34, gy - 150);
+      ctx.lineTo(x + 68, gy - 10);
+      ctx.fill();
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = i * 190 - (cam * 0.55 % 190);
+      ctx.fillStyle = theme.leaf;
+      ctx.beginPath();
+      ctx.ellipse(x, gy - 90, 46, 58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#6b4423";
+      ctx.fillRect(x - 6, gy - 48, 12, 40);
+    }
+    ctx.fillStyle = theme.grass;
+    ctx.fillRect(cam - 20, gy - 8, w + 40, h - gy + 20);
+    ctx.fillStyle = theme.dirt;
+    ctx.fillRect(cam - 20, gy + 18, w + 40, h);
+    ctx.fillStyle = "rgba(255,255,255,.18)";
+    ctx.fillRect(cam - 20, gy - 8, w + 40, 6);
+  }
+
+  function drawHero(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(player.facing, 1);
+    const bob = Math.sin(t * (Math.abs(player.vx) > 20 ? 14 : 2)) * (Math.abs(player.vx) > 20 ? 3 : 1.2);
+    ctx.translate(player.dodgeT > 0 ? 8 : 0, bob);
+    ctx.fillStyle = "rgba(0,0,0,.15)";
+    ctx.beginPath(); ctx.ellipse(0, 4, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#5a3a22"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(-10, 2); ctx.moveTo(8, -6); ctx.lineTo(10, 2); ctx.stroke();
+    ctx.fillStyle = player.hurt > 0 ? "#fff" : "#f08a3c";
+    rr(-16, -40, 32, 30, 10); ctx.fill();
+    ctx.fillStyle = "#fff1d6";
+    ctx.beginPath(); ctx.arc(0, -52, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#3a2a1a";
+    ctx.beginPath(); ctx.arc(6, -54, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(4, -48, 5, 0.2, 1.1); ctx.stroke();
+    ctx.fillStyle = "#3aaa4a";
+    ctx.beginPath(); ctx.ellipse(0, -66, 12, 7, 0, 0, Math.PI * 2); ctx.fill();
+    const ang = player.atkT > 0 ? -0.4 + (1 - player.atkT / 0.2) * 1.8 : -0.6;
+    ctx.save();
+    ctx.translate(10, -36);
+    ctx.rotate(ang);
+    ctx.strokeStyle = "#8d6b4a"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(26, 0); ctx.stroke();
+    ctx.fillStyle = "#d7dde6";
+    ctx.beginPath(); ctx.moveTo(20, -5); ctx.lineTo(38, 0); ctx.lineTo(20, 5); ctx.fill();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawPet(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(pet.facing, 1);
+    ctx.fillStyle = "rgba(0,0,0,.12)";
+    ctx.beginPath(); ctx.ellipse(0, 2, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pet.atkT > 0 ? "#fff" : "#fff1d0";
+    ctx.beginPath(); ctx.ellipse(0, -16, 18, 12, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#f4c542";
+    ctx.strokeStyle = "#f4c542"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(-8, -24, 8, Math.PI, Math.PI * 1.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(8, -24, 8, Math.PI * 1.3, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#3a2a1a";
+    ctx.beginPath(); ctx.arc(8, -18, 1.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e25b3a";
+    ctx.beginPath(); ctx.ellipse(16, -12, 5, 3, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEnemy(e) {
+    const y = groundY();
+    ctx.save();
+    ctx.translate(e.x, y);
+    const s = 1 + Math.sin(t * 6 + e.x) * 0.04;
+    ctx.fillStyle = "rgba(0,0,0,.12)";
+    ctx.beginPath(); ctx.ellipse(0, 2, e.r * 0.8, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = e.hurt > 0 ? "#fff" : e.kind === "boss" ? "#49a84a" : e.kind === "elite" ? "#2f8a3c" : "#7ed957";
+    ctx.beginPath(); ctx.ellipse(0, -e.r * 0.75, e.r * s, e.r * 0.82 / s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    const eye = e.kind === "boss" ? 7 : 4;
+    ctx.beginPath(); ctx.arc(-e.r * 0.28, -e.r * 0.85, eye, 0, Math.PI * 2); ctx.arc(e.r * 0.28, -e.r * 0.85, eye, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#223";
+    ctx.beginPath(); ctx.arc(-e.r * 0.22, -e.r * 0.82, eye * 0.45, 0, Math.PI * 2); ctx.arc(e.r * 0.34, -e.r * 0.82, eye * 0.45, 0, Math.PI * 2); ctx.fill();
+    if (e.kind === "boss") {
+      ctx.fillStyle = "#f4c542";
+      ctx.fillRect(-10, -e.r * 1.55, 6, 12);
+      ctx.fillRect(4, -e.r * 1.55, 6, 12);
+      ctx.fillRect(-16, -e.r * 1.35, 32, 6);
+    }
+    if (e.slam > 0.15) {
+      ctx.strokeStyle = "rgba(226,91,58,.8)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 90 + (0.7 - e.slam) * 40, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    if (e.kind !== "slime") {
+      const bw = e.kind === "boss" ? 90 : 36;
+      ctx.fillStyle = "rgba(0,0,0,.25)";
+      rr(e.x - bw / 2, y - e.r * 1.7 - 10, bw, 6, 3); ctx.fill();
+      ctx.fillStyle = "#e85d4c";
+      rr(e.x - bw / 2, y - e.r * 1.7 - 10, bw * Math.max(0, e.hp / e.max), 6, 3); ctx.fill();
+    }
+  }
+
+  function drawHUD() {
+    if (mode !== "battle" && mode !== "pause") return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = "700 14px Segoe UI, sans-serif";
+    ctx.textBaseline = "middle";
+    const barW = Math.min(200, w * 0.26);
+    ctx.fillStyle = "#163024";
+    rr(14, 12, barW, 28, 14); ctx.fill();
+    ctx.fillStyle = "#5a201c";
+    rr(48, 17, barW - 60, 18, 9); ctx.fill();
+    ctx.fillStyle = "#e85d4c";
+    rr(48, 17, (barW - 60) * Math.max(0, player.hp / maxHp()), 18, 9); ctx.fill();
+    ctx.fillStyle = "#fff6df";
+    ctx.fillText("Máu", 22, 26);
+    ctx.fillStyle = "#163024";
+    rr(14 + barW + 8, 12, 78, 28, 14); ctx.fill();
+    ctx.fillStyle = "#f4c542";
+    ctx.beginPath(); ctx.arc(36 + barW, 26, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff6df";
+    ctx.fillText(String(save.gold), 50 + barW, 26);
+    const label = "Đợt " + Math.min(5, wave + 1) + "/5";
+    ctx.fillStyle = "#163024";
+    const tw = ctx.measureText(label).width + 28;
+    rr((w - tw) / 2, 12, tw, 28, 14); ctx.fill();
+    ctx.fillStyle = "#fff6df";
+    ctx.textAlign = "center";
+    ctx.fillText(label, w / 2, 26);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#163024";
+    rr(14, 46, barW, 8, 4); ctx.fill();
+    ctx.fillStyle = player.energy >= 100 ? "#f4c542" : "#7ec8f0";
+    rr(14, 46, barW * (player.energy / 100), 8, 4); ctx.fill();
+    if (bannerT > 0) {
+      ctx.textAlign = "center";
+      ctx.font = "800 28px Segoe UI, sans-serif";
+      ctx.fillStyle = "#fff6df";
+      ctx.strokeStyle = "#163024";
+      ctx.lineWidth = 4;
+      ctx.strokeText(banner, w / 2, h * 0.22);
+      ctx.fillText(banner, w / 2, h * 0.22);
+      ctx.textAlign = "left";
+    }
+    if (toastT > 0) {
+      ctx.textAlign = "center";
+      ctx.font = "700 16px Segoe UI, sans-serif";
+      ctx.fillStyle = "#163024";
+      const tw2 = ctx.measureText(toast).width + 24;
+      rr((w - tw2) / 2, h * 0.22 + 28, tw2, 28, 12); ctx.fill();
+      ctx.fillStyle = "#fff6df";
+      ctx.fillText(toast, w / 2, h * 0.22 + 42);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const jx = (Math.random() - 0.5) * shake;
+    const jy = (Math.random() - 0.5) * shake;
+    ctx.translate(-cam + jx, jy);
+    drawWorld();
+    const gy = groundY();
+    for (const c of coins) {
+      ctx.fillStyle = "#f4c542";
+      ctx.beginPath(); ctx.arc(c.x, c.y, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff6c2";
+      ctx.fillRect(c.x - 2, c.y - 3, 3, 3);
+    }
+    for (const s of shots) {
+      ctx.fillStyle = "#b6ef7a";
+      ctx.beginPath(); ctx.arc(s.x, gy - 50, 8, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const e of enemies) drawEnemy(e);
+    if (mode === "battle" || mode === "pause" || mode === "result") {
+      drawPet(pet.x, gy);
+      if (player.iframes <= 0 || Math.sin(t * 40) > 0) drawHero(player.x, gy);
+    } else {
+      drawPet(cam + w * 0.42, gy);
+      player.facing = 1;
+      drawHero(cam + w * 0.52, gy);
+    }
+    ctx.font = "800 16px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    for (const f of floats) {
+      ctx.globalAlpha = Math.max(0, f.life);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.globalAlpha = 1;
+    }
+    ctx.textAlign = "left";
+    drawHUD();
+  }
+
+  function resize() {
+    w = window.innerWidth; h = window.innerHeight;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+
+  function cost(kind) {
+    const rank = save[kind];
+    return 20 + rank * (kind === "atk" ? 16 : 14);
+  }
+  function buy(kind) {
+    if (save[kind] >= 5) { say("Đã tối đa"); return; }
+    const c = cost(kind);
+    if (save.gold < c) { say("Chưa đủ vàng"); return; }
+    save.gold -= c; save[kind]++; player.hp = Math.min(maxHp(), player.hp + (kind === "hp" ? 18 : 0));
+    if (save.atk + save.hp + save.spd >= 3) ach("grown");
+    persist(); sfx("coin"); showOverlay();
+  }
+  function buyMove(which) {
+    if (which === "skill") {
+      if (save.skill) return;
+      if (save.gold < 60) { say("Cần 60 vàng"); return; }
+      save.gold -= 60; save.skill = true;
+    } else {
+      if (!save.skill) { say("Mở Chiêu trước"); return; }
+      if (save.ult) return;
+      if (save.gold < 120) { say("Cần 120 vàng"); return; }
+      save.gold -= 120; save.ult = true;
+    }
+    persist(); sfx("coin"); showOverlay();
+  }
+
+  const QUESTS = [
+    { id: "kills", name: "Tiêu diệt 15 quái", goal: 15, get: () => save.kills, reward: 25 },
+    { id: "gold", name: "Nhặt 40 vàng", goal: 40, get: () => save.picked, reward: 20 },
+    { id: "boss", name: "Hạ 1 boss", goal: 1, get: () => save.bosses, reward: 40 },
+  ];
+
+  function showOverlay() {
+    document.body.dataset.mode = mode === "battle" ? "battle" : mode;
+    if (mode === "battle") { overlay.hidden = true; overlay.innerHTML = ""; return; }
+    overlay.hidden = false;
+    const gold = save.gold + " vàng";
+    let inner = "";
+    if (mode === "menu") {
+      inner = `<div class="wood"><svg width="42" height="42" viewBox="0 0 42 42"><ellipse cx="21" cy="24" rx="12" ry="10" fill="#fff1d0"/><path d="M10 20c2-10 8-8 10-2" stroke="#f4c542" stroke-width="3" fill="none"/><path d="M32 20c-2-10-8-8-10-2" stroke="#f4c542" stroke-width="3" fill="none"/><circle cx="17" cy="23" r="1.6" fill="#3a2a1a"/><circle cx="25" cy="23" r="1.6" fill="#3a2a1a"/></svg><h1>Bò Chiến Sĩ</h1></div>
+        <p class="sub">Săn quái trong rừng · ${gold} · Cấp ${1 + save.atk + save.hp + save.spd}</p>
+        <button class="act go" data-act="play">Chơi</button>
+        <div class="row">
+          <button data-act="stages">Chọn màn</button>
+          <button data-act="up">Nâng cấp</button>
+          <button data-act="quests">Nhiệm vụ</button>
+          <button data-act="help">Cách chơi</button>
+          <button data-act="mute">${save.mute ? "Bật tiếng" : "Tắt tiếng"}</button>
+          <button data-act="shake">Rung: ${save.shake ? "bật" : "tắt"}</button>
+        </div>`;
+    } else if (mode === "stages") {
+      inner = `<h2>Chọn màn</h2><div class="cards">${STAGES.map((s, i) => {
+        const open = i <= save.cleared;
+        return `<div class="card"><strong>${s.name}</strong><p>${open ? "Đã mở" : "Khóa"}</p><button data-act="stage" data-arg="${i}" ${open ? "" : "disabled"}>${open ? "Vào" : "Khóa"}</button></div>`;
+      }).join("")}</div><button class="act ghost" data-act="menu">Về làng</button>`;
+    } else if (mode === "up") {
+      const row = (k, label, now) => `<div class="stat"><div><strong>${label}</strong><div>${now}</div></div><button data-act="buy" data-arg="${k}">${save[k] >= 5 ? "Tối đa" : cost(k) + " vàng"}</button></div>`;
+      inner = `<h2>Nâng cấp · ${gold}</h2>
+        ${row("atk", "Sức đánh", "Đòn " + atk())}
+        ${row("hp", "Máu", "Máu " + maxHp())}
+        ${row("spd", "Tốc độ", "Bậc " + save.spd)}
+        <div class="stat"><div><strong>Chiêu Lá Chém</strong><div>${save.skill ? "Đã mở" : "Đòn rộng"}</div></div><button data-act="learn" data-arg="skill">${save.skill ? "Có" : "60 vàng"}</button></div>
+        <div class="stat"><div><strong>Nộ</strong><div>${save.ult ? "Đã mở" : "Cần Chiêu trước"}</div></div><button data-act="learn" data-arg="ult">${save.ult ? "Có" : "120 vàng"}</button></div>
+        <button class="act ghost" data-act="menu">Về làng</button>`;
+    } else if (mode === "quests") {
+      inner = `<h2>Nhiệm vụ</h2>${QUESTS.map((q) => {
+        const v = Math.min(q.goal, q.get());
+        const done = save.claimed.includes(q.id);
+        return `<div class="stat"><div><strong>${q.name}</strong><div>${v}/${q.goal} · ${q.reward} vàng</div></div><button data-act="claim" data-arg="${q.id}" ${done || v < q.goal ? "disabled" : ""}>${done ? "Xong" : "Nhận"}</button></div>`;
+      }).join("")}<p class="sub">Thành tích: ${save.achievements.length ? save.achievements.length + " cái" : "chưa có"}</p><button class="act ghost" data-act="menu">Về làng</button>`;
+    } else if (mode === "help") {
+      inner = `<h2>Cách chơi</h2>
+        <p class="help">Giữ nút trái hoặc phải để chạy. Chạm Đánh liên tục để combo. Né để lướt qua đòn.</p>
+        <p class="help">Pet bò tự húc quái. Nhặt vàng, rồi nâng máu, sức và tốc ở làng.</p>
+        <p class="help">Chiêu và Nộ mua bằng vàng. Hạ boss để mở màn sau. Một màn khoảng một đến ba phút.</p>
+        <button class="act ghost" data-act="menu">Về làng</button>`;
+    } else if (mode === "pause") {
+      inner = `<h2>Tạm dừng</h2><button class="act go" data-act="resume">Tiếp tục</button><button class="act ghost" data-act="town">Về làng</button>`;
+    } else if (mode === "result") {
+      const win = player.hp > 0;
+      inner = `<h2>${win ? "Màn đã xong" : "Ngất giữa rừng"}</h2><p class="sub">${gold} · Máu còn ${Math.ceil(player.hp)}</p>
+        <button class="act go" data-act="retry">Chơi lại</button>
+        ${win && stage + 1 <= save.cleared && stage < STAGES.length - 1 ? `<button class="act" data-act="stage" data-arg="${stage + 1}">Màn sau</button>` : ""}
+        <button class="act ghost" data-act="town">Về làng</button>`;
+    }
+    overlay.innerHTML = `<div class="panel">${inner}</div>`;
+  }
+
+  overlay.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || b.disabled) return;
+    unlockAudio();
+    const act = b.dataset.act;
+    const arg = b.dataset.arg;
+    if (act === "play") startStage(Math.min(save.cleared, STAGES.length - 1));
+    else if (act === "stages") { mode = "stages"; showOverlay(); }
+    else if (act === "up") { mode = "up"; showOverlay(); }
+    else if (act === "quests") { mode = "quests"; showOverlay(); }
+    else if (act === "help") { mode = "help"; showOverlay(); }
+    else if (act === "menu" || act === "town") { mode = "menu"; showOverlay(); }
+    else if (act === "mute") { save.mute = !save.mute; persist(); showOverlay(); }
+    else if (act === "shake") { save.shake = !save.shake; persist(); showOverlay(); }
+    else if (act === "stage") startStage(Number(arg));
+    else if (act === "buy") buy(arg);
+    else if (act === "learn") buyMove(arg);
+    else if (act === "claim") {
+      const q = QUESTS.find((item) => item.id === arg);
+      if (!q || save.claimed.includes(q.id) || q.get() < q.goal) return;
+      save.claimed.push(q.id); save.gold += q.reward; persist(); say("+" + q.reward + " vàng"); showOverlay();
+    } else if (act === "resume") { mode = "battle"; document.body.dataset.mode = "battle"; overlay.hidden = true; }
+    else if (act === "retry") startStage(stage);
+  });
+
+  document.getElementById("pause").addEventListener("click", () => {
+    if (mode !== "battle") return;
+    mode = "pause";
+    showOverlay();
+  });
+
+  document.querySelectorAll("#pad button").forEach((btn) => {
+    const down = (e) => {
+      e.preventDefault();
+      unlockAudio();
+      btn.setPointerCapture(e.pointerId);
+      if (btn.dataset.hold) hold[btn.dataset.hold] = true;
+      if (btn.dataset.tap) doAction(btn.dataset.tap);
+    };
+    const up = () => { if (btn.dataset.hold) hold[btn.dataset.hold] = false; };
+    btn.addEventListener("pointerdown", down);
+    btn.addEventListener("pointerup", up);
+    btn.addEventListener("pointercancel", up);
+  });
+
+  addEventListener("keydown", (e) => {
+    keys.add(e.code);
+    if (["ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+  });
+  addEventListener("keyup", (e) => keys.delete(e.code));
+  addEventListener("blur", () => { keys.clear(); hold.left = hold.right = false; });
+
+  window.__controlsTest = {
+    getX: () => player.x,
+    getSpeed: () => player.vx,
+    getYaw: () => player.facing,
+    setKeys: (codes) => { keys.clear(); for (const c of codes) keys.add(c); },
+  };
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    step(dt);
+    prev = new Set(keys);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  addEventListener("resize", resize);
+  if (new URLSearchParams(location.search).has("qa")) startStage(0);
+  else showOverlay();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
 </html>

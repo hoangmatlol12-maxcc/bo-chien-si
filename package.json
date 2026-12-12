@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
-    "build:single": "vite build && node scripts/inline-html.mjs",
+    "build:single": "node --input-type=module -e \"import fs from 'node:fs'; fs.mkdirSync('dist-single',{recursive:true}); fs.copyFileSync('index.html','dist-single/index.html')\"",
     "apk": "npm run build:single && bash android/build.sh"
   },
   "dependencies": {
