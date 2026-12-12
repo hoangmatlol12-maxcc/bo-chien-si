@@ -1,0 +1,59 @@
+name: Tạo file APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build APK Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Build bản web một file
+        run: npm run build:single
+
+      - name: Build APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+          OUT_APK: BoChienSi-v1.0.${{ github.run_number }}.apk
+        run: bash android/build.sh
+
+      - name: Lưu APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoChienSi-v1.0.${{ github.run_number }}
+          path: BoChienSi-v1.0.${{ github.run_number }}.apk
+
+      - name: Đăng file lên Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" "BoChienSi-$TAG.apk" \
+            --title "Bò Chiến Sĩ $TAG" \
+            --notes "Tải file .apk về điện thoại Android (7.0 trở lên), cho phép cài từ nguồn không xác định, rồi mở file để cài. Bản mới cài đè bản cũ, vàng và cấp vẫn giữ."

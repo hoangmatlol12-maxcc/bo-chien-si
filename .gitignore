@@ -1,0 +1,7 @@
+node_modules
+dist-single
+android/build
+.android-sdk
+*.apk
+*.idsig
+.DS_Store
